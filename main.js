@@ -35,40 +35,40 @@ const DELAY_AFTER_WRONG_MS = 1500;
  * 問題生成（純粋関数）
  * ============================================================ */
 
-/** はじめたしざん: 3までのかず どうし（こたえは6まで） */
-const makeAddEasy = () => {
-  const a = randInt(1, 3);
-  const b = randInt(1, 3);
-  return { type: 'addEasy', a, b, answer: a + b, dummies: [a + b + 1, a + b + 2, Math.max(a, b)] };
+/** (たんご, a, b) から問題を組み立てる。まちがえた問題の再出題にも使う。 */
+const QUESTION_BUILDERS = {
+  addEasy: (a, b) => ({ type: 'addEasy', a, b, answer: a + b, dummies: [a + b + 1, a + b + 2, Math.max(a, b)] }),
+  add: (a, b) => ({ type: 'add', a, b, answer: a + b, dummies: [a + b + 1, a + b - 1, a * b] }),
+  sub: (a, b) => ({ type: 'sub', a, b, answer: a - b, dummies: [a + b, a - b + 1, a - b - 1] }),
+  mul: (a, b) => ({ type: 'mul', a, b, answer: a * b, dummies: [a + b, a * (b + 1), a * b - a] }),
+  // わりざん: a = わられる数, b = わる数（あまりなし）
+  div: (a, b) => ({ type: 'div', a, b, answer: a / b, dummies: [b, a / b + 1, a / b - 1] }),
 };
 
+const buildQuestion = ({ type, a, b }) => QUESTION_BUILDERS[type](a, b);
+
+/** はじめたしざん: 3までのかず どうし（こたえは6まで） */
+const makeAddEasy = () => QUESTION_BUILDERS.addEasy(randInt(1, 3), randInt(1, 3));
+
 /** たしざん: 1桁 + 1桁 */
-const makeAdd = () => {
-  const a = randInt(1, 9);
-  const b = randInt(1, 9);
-  return { type: 'add', a, b, answer: a + b, dummies: [a + b + 1, a + b - 1, a * b] };
-};
+const makeAdd = () => QUESTION_BUILDERS.add(randInt(1, 9), randInt(1, 9));
 
 /** ひきざん: 大 − 小（こたえはマイナスにならない） */
 const makeSub = () => {
   let a = randInt(1, 9);
   let b = randInt(1, 9);
   if (b > a) { [a, b] = [b, a]; }
-  return { type: 'sub', a, b, answer: a - b, dummies: [a + b, a - b + 1, a - b - 1] };
+  return QUESTION_BUILDERS.sub(a, b);
 };
 
 /** かけざん: 九九 */
-const makeMul = () => {
-  const a = randInt(1, 9);
-  const b = randInt(1, 9);
-  return { type: 'mul', a, b, answer: a * b, dummies: [a + b, a * (b + 1), a * b - a] };
-};
+const makeMul = () => QUESTION_BUILDERS.mul(randInt(1, 9), randInt(1, 9));
 
 /** わりざん: 割り切れる問題のみ（わる数は1桁・あまりなし） */
 const makeDiv = () => {
   const divisor = randInt(2, 9); // わる数（1桁）
   const quotient = randInt(1, 9); // こたえ（商）
-  return { type: 'div', a: divisor * quotient, b: divisor, answer: quotient, dummies: [divisor, quotient + 1, quotient - 1] };
+  return QUESTION_BUILDERS.div(divisor * quotient, divisor);
 };
 
 const GENERATORS = { addEasy: makeAddEasy, add: makeAdd, sub: makeSub, mul: makeMul, div: makeDiv };
@@ -138,7 +138,10 @@ const state = {
   locked: false,
   keypadBuffer: '',
   current: null,
+  reviewPool: [],
 };
+
+const store = MtkRecords.createStore();
 
 /* ============================================================
  * DOM 参照
@@ -173,6 +176,9 @@ const dom = {
   home: $('btn-home'),
   comboCelebration: $('combo-celebration'),
   comboCelebrationText: $('combo-celebration-text'),
+  unitReview: $('unit-review'),
+  reviewCount: $('review-count'),
+  resultBest: $('result-best'),
 };
 
 /* ============================================================
@@ -182,13 +188,21 @@ const showScreen = (name) => {
   Object.entries(dom.screens).forEach(([key, el]) => {
     el.classList.toggle('is-active', key === name);
   });
+  if (name === 'home') { syncHomeSelection(); }
   window.scrollTo({ top: 0 });
 };
 
 /* ============================================================
  * ホーム: 選択状態
  * ============================================================ */
+const REVIEW_UNIT = 'review';
+
 const syncHomeSelection = () => {
+  const wrongCount = store.getWrong().length;
+  dom.unitReview.disabled = wrongCount === 0;
+  dom.reviewCount.textContent = wrongCount === 0 ? 'まだ ないよ' : `${wrongCount}もん`;
+  if (state.unit === REVIEW_UNIT && wrongCount === 0) { state.unit = 'add'; }
+
   dom.unitGrid.querySelectorAll('.unit-btn').forEach((btn) => {
     const selected = btn.dataset.unit === state.unit;
     btn.classList.toggle('is-selected', selected);
@@ -260,6 +274,8 @@ const startGame = () => {
   state.endTime = 0;
   state.locked = false;
   state.current = null;
+  state.reviewPool = state.unit === REVIEW_UNIT ? store.getWrong() : [];
+  if (state.unit === REVIEW_UNIT && state.reviewPool.length === 0) { state.unit = 'add'; }
 
   dom.hudTimer.hidden = state.mode !== 'ta';
   dom.hudCombo.hidden = true;
@@ -272,9 +288,17 @@ const startGame = () => {
   nextQuestion();
 };
 
+/** 「まちがえたもんだい」: ゲーム開始時点の履歴から出題する（直前と同じ問題は続けない） */
+const pickReviewQuestion = () => {
+  const candidates = state.reviewPool.length > 1 && state.current
+    ? state.reviewPool.filter((e) => !(e.type === state.current.type && e.a === state.current.a && e.b === state.current.b))
+    : state.reviewPool;
+  return buildQuestion(candidates[randInt(0, candidates.length - 1)]);
+};
+
 const nextQuestion = () => {
   state.locked = false;
-  state.current = generateQuestion(state.unit);
+  state.current = state.unit === REVIEW_UNIT ? pickReviewQuestion() : generateQuestion(state.unit);
   state.index += 1;
   renderQuestion(state.current);
   renderHud();
@@ -463,6 +487,8 @@ const handleCorrect = (btn) => {
   state.combo += 1;
   state.maxCombo = Math.max(state.maxCombo, state.combo);
 
+  if (state.unit === REVIEW_UNIT) { store.removeWrong(state.current); }
+
   btn.classList.add('is-correct');
   dom.questionCard.classList.remove('is-wrong');
   dom.questionCard.classList.add('is-correct');
@@ -485,6 +511,7 @@ const handleCorrect = (btn) => {
 
 const handleWrong = (btn) => {
   state.combo = 0;
+  store.addWrong(state.current);
 
   btn.classList.add('is-wrong');
   revealCorrectChoice();
@@ -537,6 +564,48 @@ const buildStatBox = (label, value, unit) => {
   return box;
 };
 
+/** ベスト記録を更新し、リザルトに「ベストこうしん！」と現在のベストを表示する */
+const renderBest = (seconds) => {
+  dom.resultBest.textContent = '';
+  dom.resultBest.hidden = true;
+  if (state.unit === REVIEW_UNIT) { return; }
+
+  const { record, updated, isNewBest } = store.recordResult({
+    unit: state.unit,
+    mode: state.mode,
+    correct: state.correct,
+    total: TA_TOTAL,
+    seconds,
+    maxCombo: state.maxCombo,
+  });
+
+  const rows = state.mode === 'ta'
+    ? [
+      ['ベストタイム', record.bestTime === undefined ? null : `${record.bestTime.toFixed(1)}びょう`, updated.time],
+      ['さいこうれんぞく', record.bestCombo === undefined ? null : `${record.bestCombo}かい`, updated.combo],
+    ]
+    : [
+      ['ベストせいかい', record.bestCorrect === undefined ? null : `${record.bestCorrect}もん`, updated.correct],
+      ['さいこうれんぞく', record.bestCombo === undefined ? null : `${record.bestCombo}かい`, updated.combo],
+    ];
+  const visibleRows = rows.filter(([, value]) => value !== null);
+  if (!isNewBest && visibleRows.length === 0) { return; }
+
+  if (isNewBest) {
+    const badge = document.createElement('p');
+    badge.className = 'best-badge';
+    badge.textContent = '🎉 ベストこうしん！';
+    dom.resultBest.appendChild(badge);
+  }
+  visibleRows.forEach(([label, value, isUpdated]) => {
+    const row = document.createElement('p');
+    row.className = `best-row${isUpdated ? ' is-new' : ''}`;
+    row.textContent = `${label}： ${value}${isUpdated ? ' ✨' : ''}`;
+    dom.resultBest.appendChild(row);
+  });
+  dom.resultBest.hidden = false;
+};
+
 const renderResult = (reason) => {
   const isTa = state.mode === 'ta';
   const seconds = isTa ? getElapsedSeconds() : 0;
@@ -564,6 +633,8 @@ const renderResult = (reason) => {
       buildStatBox('さいこうれんぞく', String(state.maxCombo), 'かい'),
     );
   }
+
+  renderBest(seconds);
 };
 
 /* ============================================================
