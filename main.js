@@ -79,6 +79,45 @@ const generateQuestion = (unit) => {
   return GENERATORS[type]();
 };
 
+/* ============================================================
+ * じゅんばん（全問を順番に出題・純粋関数）
+ * ============================================================ */
+
+/** じゅんばんモードの「だん」の範囲と説明 */
+const SEQ_INFO = {
+  addEasy: { maxDan: 3, danLabel: (d) => `${d}のだん`, desc: '1+1, 1+2 … 3+3 を じゅんに ぜんぶ' },
+  add: { maxDan: 9, danLabel: (d) => `${d}のだん`, desc: '1+1, 1+2 … 9+9 を じゅんに ぜんぶ' },
+  sub: { maxDan: 9, danLabel: (d) => `${d}−□`, desc: '1−1, 2−1, 2−2 … 9−9 を じゅんに ぜんぶ' },
+  mul: { maxDan: 9, danLabel: (d) => `${d}のだん`, desc: '1×1, 1×2 … 9×9 を じゅんに ぜんぶ' },
+  div: { maxDan: 9, danLabel: (d) => `÷${d}`, desc: '1÷1, 2÷1 … 81÷9 を じゅんに ぜんぶ' },
+};
+
+const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
+/**
+ * だん（dan）ごとの問題列。
+ * - たしざん/かけざん: a のだん（a + 1 … a + 9）
+ * - ひきざん: ひかれる数 a ごと（a − 1 … a − a、こたえはマイナスにならない）
+ * - わりざん: わる数 b ごと（b ÷ b … 9b ÷ b、九九の逆）
+ */
+const makeDanSequence = (type, dan) => {
+  const build = QUESTION_BUILDERS[type];
+  switch (type) {
+    case 'addEasy': return range(1, 3).map((b) => build(dan, b));
+    case 'add':
+    case 'mul': return range(1, 9).map((b) => build(dan, b));
+    case 'sub': return range(1, dan).map((b) => build(dan, b));
+    case 'div': return range(1, 9).map((q) => build(dan * q, dan));
+    default: throw new Error(`unknown type: ${type}`);
+  }
+};
+
+/** じゅんばんモードの全問題（dan が 'all' なら全だんを続けて） */
+const buildSequence = (type, dan) => {
+  const dans = dan === 'all' ? range(1, SEQ_INFO[type].maxDan) : [dan];
+  return dans.flatMap((d) => makeDanSequence(type, d));
+};
+
 /** 正解1つ + まちがえやすいダミー3つ = 4択をシャッフルして返す */
 const buildChoices = (question) => {
   const { answer } = question;
@@ -112,6 +151,13 @@ const evaluateTaRank = (correct, seconds) => {
   return { emoji: '💪', text: 'がんばった！', tone: 'bronze' };
 };
 
+const evaluateSeqRank = (correct, total) => {
+  if (correct === total) { return { emoji: '👑', text: 'ぜんもん せいかい！', tone: 'gold' }; }
+  if (correct >= total * 0.8) { return { emoji: '🌟', text: 'おみごと！', tone: 'silver' }; }
+  if (correct >= total * 0.5) { return { emoji: '😊', text: 'いいちょうし！', tone: 'silver' }; }
+  return { emoji: '💪', text: 'がんばった！', tone: 'bronze' };
+};
+
 const evaluateEndlessRank = (correct) => {
   if (correct >= 30) { return { emoji: '👑', text: 'さんすうキング！', tone: 'gold' }; }
   if (correct >= 20) { return { emoji: '🏆', text: 'すごい！マスター！', tone: 'gold' }; }
@@ -128,6 +174,8 @@ const state = {
   unit: 'add',
   mode: 'ta',
   input: 'choice',
+  dan: 'all',
+  sequence: [],
   index: 0,
   correct: 0,
   combo: 0,
@@ -152,6 +200,10 @@ const dom = {
   screens: { home: $('screen-home'), quiz: $('screen-quiz'), result: $('screen-result') },
   unitGrid: $('unit-grid'),
   modeGrid: $('mode-grid'),
+  danPicker: $('dan-picker'),
+  danTitle: $('dan-title'),
+  danGrid: $('dan-grid'),
+  seqDesc: $('seq-desc'),
   inputGrid: $('input-grid'),
   keypad: $('keypad'),
   keypadDisplay: $('keypad-display'),
@@ -196,6 +248,30 @@ const showScreen = (name) => {
 /* ============================================================
  * ホーム: 選択状態
  * ============================================================ */
+const isSeq = () => state.mode === 'seq';
+
+/** じゅんばんモードのだん選択ボタンを、選んだたんごに合わせて作り直す */
+const renderDanPicker = () => {
+  const showPicker = isSeq() && state.unit !== 'mix';
+  dom.danPicker.hidden = !showPicker;
+  if (!showPicker) { return; }
+  const info = SEQ_INFO[state.unit];
+  if (state.dan !== 'all' && state.dan > info.maxDan) { state.dan = 'all'; }
+  dom.danTitle.textContent = state.unit === 'div' ? 'わる数は？' : state.unit === 'sub' ? 'ひかれる数は？' : 'どの だん？';
+  dom.danGrid.textContent = '';
+  ['all', ...range(1, info.maxDan)].forEach((dan) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `dan-btn${dan === 'all' ? ' is-all' : ''}`;
+    btn.dataset.dan = String(dan);
+    btn.textContent = dan === 'all' ? 'ぜんぶ' : info.danLabel(dan);
+    const selected = state.dan === dan;
+    btn.classList.toggle('is-selected', selected);
+    btn.setAttribute('aria-pressed', String(selected));
+    dom.danGrid.appendChild(btn);
+  });
+};
+
 const REVIEW_UNIT = 'review';
 
 const syncHomeSelection = () => {
@@ -203,12 +279,16 @@ const syncHomeSelection = () => {
   dom.unitReview.disabled = wrongCount === 0;
   dom.reviewCount.textContent = wrongCount === 0 ? 'まだ ないよ' : `${wrongCount}もん`;
   if (state.unit === REVIEW_UNIT && wrongCount === 0) { state.unit = 'add'; }
-
+  // じゅんばんはたんごごとに順番があるので、ミックス・まちがえたもんだいは選べない
+  if (isSeq() && (state.unit === 'mix' || state.unit === REVIEW_UNIT)) { state.unit = 'add'; }
   dom.unitGrid.querySelectorAll('.unit-btn').forEach((btn) => {
     const selected = btn.dataset.unit === state.unit;
     btn.classList.toggle('is-selected', selected);
     btn.setAttribute('aria-pressed', String(selected));
+    btn.disabled = btn.dataset.unit === REVIEW_UNIT ? store.getWrong().length === 0 || isSeq() : isSeq() && btn.dataset.unit === 'mix';
   });
+  dom.seqDesc.textContent = (SEQ_INFO[state.unit] || SEQ_INFO.add).desc;
+  renderDanPicker();
   dom.modeGrid.querySelectorAll('.mode-btn').forEach((btn) => {
     const selected = btn.dataset.mode === state.mode;
     btn.classList.toggle('is-selected', selected);
@@ -235,6 +315,13 @@ dom.modeGrid.addEventListener('click', (e) => {
   syncHomeSelection();
 });
 
+dom.danGrid.addEventListener('click', (e) => {
+  const btn = e.target.closest('.dan-btn');
+  if (!btn) { return; }
+  state.dan = btn.dataset.dan === 'all' ? 'all' : Number(btn.dataset.dan);
+  syncHomeSelection();
+});
+
 dom.inputGrid.addEventListener('click', (e) => {
   const btn = e.target.closest('.mode-btn');
   if (!btn) { return; }
@@ -247,8 +334,10 @@ dom.inputGrid.addEventListener('click', (e) => {
  * ============================================================ */
 const getElapsedSeconds = () => ((state.endTime || performance.now()) - state.startTime) / 1000;
 
+const isTimed = () => state.mode === 'ta' || isSeq();
+
 const startTimer = () => {
-  if (state.mode !== 'ta') { return; }
+  if (!isTimed()) { return; }
   dom.hudTimerValue.textContent = '0.0';
   state.timerId = window.setInterval(() => {
     dom.hudTimerValue.textContent = getElapsedSeconds().toFixed(1);
@@ -276,10 +365,11 @@ const startGame = () => {
   state.locked = false;
   state.finished = false;
   state.current = null;
+  state.sequence = isSeq() ? buildSequence(state.unit, state.dan) : [];
   state.reviewPool = state.unit === REVIEW_UNIT ? store.getWrong() : [];
   if (state.unit === REVIEW_UNIT && state.reviewPool.length === 0) { state.unit = 'add'; }
 
-  dom.hudTimer.hidden = state.mode !== 'ta';
+  dom.hudTimer.hidden = !isTimed();
   dom.hudCombo.hidden = true;
   dom.hudScoreValue.textContent = '0';
   dom.feedback.textContent = '';
@@ -300,7 +390,7 @@ const pickReviewQuestion = () => {
 
 const nextQuestion = () => {
   state.locked = false;
-  state.current = state.unit === REVIEW_UNIT ? pickReviewQuestion() : generateQuestion(state.unit);
+  state.current = isSeq() ? state.sequence[state.index] : state.unit === REVIEW_UNIT ? pickReviewQuestion() : generateQuestion(state.unit);
   state.index += 1;
   renderQuestion(state.current);
   renderHud();
@@ -420,9 +510,22 @@ const renderQuestion = (question) => {
   }
 };
 
+/** 全問数（タイムアタック・じゅんばん）。エンドレスは null */
+const getTotal = () => {
+  if (state.mode === 'ta') { return TA_TOTAL; }
+  if (isSeq()) { return state.sequence.length; }
+  return null;
+};
+
+/** 全問数のある方式で、いまの問題が最後か */
+const isFinalQuestion = () => {
+  const total = getTotal();
+  return total !== null && state.index >= total;
+};
+
 const renderHud = () => {
-  const isTa = state.mode === 'ta';
-  dom.hudProgressValue.textContent = isTa ? `${Math.min(state.index, TA_TOTAL)}/${TA_TOTAL}` : String(state.index);
+  const total = getTotal();
+  dom.hudProgressValue.textContent = total ? `${Math.min(state.index, total)}/${total}` : String(state.index);
   dom.hudScoreValue.textContent = String(state.correct);
   if (state.combo >= 2) {
     dom.hudCombo.hidden = false;
@@ -501,8 +604,7 @@ const handleCorrect = (btn) => {
     celebrateCombo();
   }
 
-  const isTaFinal = state.mode === 'ta' && state.index >= TA_TOTAL;
-  if (isTaFinal) {
+  if (isFinalQuestion()) {
     state.endTime = performance.now();
     stopTimer();
     window.setTimeout(() => finishGame('completed'), DELAY_AFTER_CORRECT_MS);
@@ -523,8 +625,7 @@ const handleWrong = (btn) => {
   shakeScreen();
   renderHud();
 
-  const isTaFinal = state.mode === 'ta' && state.index >= TA_TOTAL;
-  if (isTaFinal) {
+  if (isFinalQuestion()) {
     state.endTime = performance.now();
     stopTimer();
     window.setTimeout(() => finishGame('completed'), DELAY_AFTER_WRONG_MS);
@@ -542,7 +643,7 @@ const finishGame = (reason) => {
   // 最終問題の待ち時間中に「やめる」を押すと二重に呼ばれるため、1ゲームにつき1回だけ処理する
   if (state.finished) { return; }
   state.finished = true;
-  if (state.mode === 'ta' && !state.endTime) {
+  if (isTimed() && !state.endTime) {
     state.endTime = performance.now();
   }
   stopTimer();
@@ -573,7 +674,8 @@ const buildStatBox = (label, value, unit) => {
 const renderBest = (seconds) => {
   dom.resultBest.textContent = '';
   dom.resultBest.hidden = true;
-  if (state.unit === REVIEW_UNIT) { return; }
+  // まちがえたもんだい・じゅんばん（だんごとに問題数が違い比べられない）は記録の対象外
+  if (state.unit === REVIEW_UNIT || isSeq()) { return; }
 
   const { record, updated, isNewBest } = store.recordResult({
     unit: state.unit,
@@ -613,10 +715,11 @@ const renderBest = (seconds) => {
 
 const renderResult = (reason) => {
   const isTa = state.mode === 'ta';
-  const seconds = isTa ? getElapsedSeconds() : 0;
-  const rank = isTa
-    ? evaluateTaRank(state.correct, seconds)
-    : evaluateEndlessRank(state.correct);
+  const total = getTotal();
+  const seconds = isTimed() ? getElapsedSeconds() : 0;
+  let rank = evaluateEndlessRank(state.correct);
+  if (isTa) { rank = evaluateTaRank(state.correct, seconds); }
+  if (isSeq()) { rank = evaluateSeqRank(state.correct, total); }
 
   dom.resultEmoji.textContent = rank.emoji;
   dom.resultMessage.textContent =
@@ -624,11 +727,11 @@ const renderResult = (reason) => {
   dom.resultMessage.className = `result-message tone-${rank.tone}`;
 
   dom.resultStats.textContent = '';
-  if (isTa) {
+  if (total !== null) {
     dom.resultStats.classList.remove('has-2');
     dom.resultStats.append(
       buildStatBox('タイム', seconds.toFixed(1), 'びょう'),
-      buildStatBox('せいかい', `${state.correct}/${TA_TOTAL}`, null),
+      buildStatBox('せいかい', `${state.correct}/${total}`, null),
       buildStatBox('れんぞく', String(state.maxCombo), 'かい'),
     );
   } else {

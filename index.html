@@ -63,6 +63,14 @@
           <button type="button" class="mode-btn" data-mode="endless" aria-pressed="false">
             <span class="mode-name">🔁 エンドレス</span><span class="mode-desc">まちがえるまで つづく！</span>
           </button>
+          <button type="button" class="mode-btn is-wide" data-mode="seq" aria-pressed="false">
+            <span class="mode-name">📋 じゅんばん</span><span class="mode-desc" id="seq-desc">1+1, 1+2 … 9+9 を じゅんに ぜんぶ</span>
+          </button>
+        </div>
+
+        <div class="dan-picker" id="dan-picker" hidden>
+          <p class="dan-title" id="dan-title">どの だん？</p>
+          <div class="dan-grid" id="dan-grid" role="group" aria-labelledby="dan-title"></div>
         </div>
 
         <h2 class="card-title"><span class="step-num">3</span>こたえかたをえらぶ</h2>

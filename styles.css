@@ -242,6 +242,37 @@ body {
 .mode-btn.is-selected { background: var(--pink); color: #fff; }
 .mode-btn.is-selected .mode-desc { opacity: 0.92; }
 #input-grid .mode-btn.is-selected { background: var(--yellow); color: var(--ink); }
+#mode-grid .is-wide { grid-column: 1 / -1; }
+
+/* ---- じゅんばん: だん選択 ---- */
+.dan-picker { margin-top: 14px; }
+.dan-picker[hidden] { display: none; }
+.dan-title {
+  margin: 0 0 8px;
+  font-size: clamp(0.9rem, 3.6vw, 1rem);
+  font-weight: 900;
+  text-align: center;
+}
+.dan-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+.dan-btn {
+  font-family: inherit;
+  font-size: clamp(0.95rem, 3.8vw, 1.05rem);
+  font-weight: 900;
+  color: var(--ink);
+  background: var(--paper);
+  border: var(--outline);
+  border-radius: 12px;
+  box-shadow: 0 4px 0 rgba(58, 54, 83, 0.9);
+  padding: 8px 2px;
+  cursor: pointer;
+}
+.dan-btn.is-all { grid-column: 1 / -1; }
+.dan-btn.is-selected { background: var(--purple); color: #fff; }
+.unit-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
 
 /* ---- スタートボタン ---- */
 .btn-start {
