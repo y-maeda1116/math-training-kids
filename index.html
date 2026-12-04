@@ -47,6 +47,9 @@
           <button type="button" class="unit-btn" data-unit="div" aria-pressed="false">
             <span class="unit-name">わりざん</span><span class="unit-ex">6 ÷ 2</span>
           </button>
+          <button type="button" class="unit-btn is-wide" data-unit="review" id="unit-review" aria-pressed="false" disabled>
+            <span class="unit-name">📝 まちがえたもんだい</span><span class="unit-ex" id="review-count">まだ ないよ</span>
+          </button>
           <button type="button" class="unit-btn is-wide" data-unit="mix" aria-pressed="false">
             <span class="unit-name">★ ミックス</span><span class="unit-ex">ぜんぶ まざりくみ</span>
           </button>
@@ -119,6 +122,7 @@
         <p class="result-message" id="result-message">おみごと！</p>
 
         <div class="result-stats" id="result-stats"></div>
+        <div class="result-best" id="result-best" hidden></div>
 
         <div class="result-actions">
           <button type="button" id="btn-again" class="btn-again">もういちど！</button>
@@ -133,6 +137,7 @@
     <div class="combo-text" id="combo-celebration-text">5れんぞく！✨</div>
   </div>
 
+  <script src="records.js"></script>
   <script src="main.js"></script>
 </body>
 </html>

@@ -202,7 +202,9 @@ body {
 .unit-btn[data-unit="mul"].is-selected  { background: var(--green);  color: #fff; }
 .unit-btn[data-unit="div"].is-selected  { background: var(--orange); color: #fff; }
 .unit-btn[data-unit="mix"].is-selected  { background: var(--purple); color: #fff; }
+.unit-btn[data-unit="review"].is-selected { background: var(--yellow-deep); color: #fff; }
 .unit-btn.is-selected .unit-ex { opacity: 0.85; }
+.unit-btn:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: var(--drop); transform: none; }
 
 /* ---- 形式グリッド ---- */
 .mode-grid {
@@ -656,6 +658,22 @@ body.shake { animation: shake 0.45s ease; }
   white-space: nowrap;
 }
 .stat-box .stat-value .stat-unit { font-size: 0.55em; font-weight: 800; margin-left: 1px; }
+
+.result-best { margin-top: 18px; }
+.result-best .best-badge {
+  margin: 0 0 6px;
+  font-size: clamp(1.1rem, 4.6vw, 1.35rem);
+  font-weight: 900;
+  color: var(--yellow-deep);
+}
+.result-best .best-row {
+  margin: 2px 0;
+  font-size: clamp(0.85rem, 3.4vw, 0.95rem);
+  font-weight: 800;
+  opacity: 0.8;
+  font-variant-numeric: tabular-nums;
+}
+.result-best .best-row.is-new { opacity: 1; color: var(--ink); }
 
 .result-actions {
   display: grid;
