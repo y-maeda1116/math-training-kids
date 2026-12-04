@@ -18,7 +18,17 @@
   const STORAGE_KEY = 'mtk:v1';
   const MAX_WRONG = 20;
   const WRONG_UNITS = ['addEasy', 'add', 'sub', 'mul', 'div'];
-  const MAX_OPERAND = 81;
+  // 記録の対象になるたんご（「まちがえたもんだい」は対象外）とモード
+  const RECORD_UNITS = ['addEasy', 'add', 'sub', 'mul', 'div', 'mix'];
+  const RECORD_MODES = ['ta', 'endless'];
+  // たんごごとの出題範囲（main.js の出題ロジックと揃える）。わりざんの a は わる数 × 商（1〜9）
+  const OPERAND_RANGES = {
+    addEasy: { maxA: 3, maxB: 3 },
+    add: { maxA: 9, maxB: 9 },
+    sub: { maxA: 9, maxB: 9 },
+    mul: { maxA: 9, maxB: 9 },
+    div: { maxA: 81, maxB: 9 },
+  };
 
   const isCount = (v) => Number.isInteger(v) && v >= 0;
   const isPositiveFinite = (v) => typeof v === 'number' && Number.isFinite(v) && v > 0;
@@ -27,6 +37,9 @@
   const emptyData = () => ({ records: {}, wrong: [] });
 
   const recordKey = (unit, mode) => `${unit}|${mode}`;
+  const VALID_RECORD_KEYS = new Set(
+    RECORD_UNITS.flatMap((unit) => RECORD_MODES.map((mode) => recordKey(unit, mode))),
+  );
   const wrongKey = (entry) => `${entry.type}|${entry.a}|${entry.b}`;
 
   /** たんご・a・b がその単元の問題として成立するか（わりざんは割り切れる、ひきざんは a ≥ b など） */
@@ -35,9 +48,10 @@
     const { type, a, b } = entry;
     if (!WRONG_UNITS.includes(type)) { return false; }
     if (!Number.isInteger(a) || !Number.isInteger(b)) { return false; }
-    if (a < 1 || b < 1 || a > MAX_OPERAND || b > 9) { return false; }
+    const { maxA, maxB } = OPERAND_RANGES[type];
+    if (a < 1 || b < 1 || a > maxA || b > maxB) { return false; }
     if (type === 'sub') { return a >= b; }
-    if (type === 'div') { return b >= 2 && a % b === 0; }
+    if (type === 'div') { return b >= 2 && a % b === 0 && a / b <= 9; }
     return true;
   };
 
@@ -64,6 +78,8 @@
     const data = emptyData();
     if (isPlainObject(parsed.records)) {
       Object.entries(parsed.records).forEach(([key, value]) => {
+        // 許可リストにないキー（__proto__ など）は取り込まない
+        if (!VALID_RECORD_KEYS.has(key)) { return; }
         const record = sanitizeRecord(value);
         if (record) { data.records[key] = record; }
       });

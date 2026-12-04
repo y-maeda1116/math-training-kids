@@ -136,6 +136,7 @@ const state = {
   endTime: 0,
   timerId: null,
   locked: false,
+  finished: false,
   keypadBuffer: '',
   current: null,
   reviewPool: [],
@@ -273,6 +274,7 @@ const startGame = () => {
   state.startTime = performance.now();
   state.endTime = 0;
   state.locked = false;
+  state.finished = false;
   state.current = null;
   state.reviewPool = state.unit === REVIEW_UNIT ? store.getWrong() : [];
   if (state.unit === REVIEW_UNIT && state.reviewPool.length === 0) { state.unit = 'add'; }
@@ -537,6 +539,9 @@ const handleWrong = (btn) => {
  * 終了・リザルト
  * ============================================================ */
 const finishGame = (reason) => {
+  // 最終問題の待ち時間中に「やめる」を押すと二重に呼ばれるため、1ゲームにつき1回だけ処理する
+  if (state.finished) { return; }
+  state.finished = true;
   if (state.mode === 'ta' && !state.endTime) {
     state.endTime = performance.now();
   }

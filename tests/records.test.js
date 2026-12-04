@@ -142,3 +142,26 @@ test('createStore: localStorage が使えない・書き込みに失敗しても
   store.addWrong({ type: 'add', a: 4, b: 4 });
   assert.equal(store.getWrong().length, 1);
 });
+
+test('parseData: 許可リストにないキーは取り込まない（__proto__ など）', () => {
+  const raw = '{"records":{"__proto__":{"bestTime":1},"constructor":{"bestTime":1},"toString":{"bestTime":1},'
+    + '"add|ta":{"bestTime":9},"review|ta":{"bestTime":9},"add|xxx":{"bestTime":9},"mix|endless":{"bestCorrect":3}},"wrong":[]}';
+  const data = R.parseData(raw);
+  assert.deepEqual(Object.keys(data.records).sort(), ['add|ta', 'mix|endless']);
+  assert.equal(Object.getPrototypeOf(data.records), Object.prototype);
+  assert.equal({}.bestTime, undefined);
+});
+
+test('isValidWrongEntry: たんごごとの値域で検証する', () => {
+  const ok = [
+    { type: 'addEasy', a: 3, b: 1 }, { type: 'add', a: 9, b: 9 }, { type: 'sub', a: 9, b: 1 },
+    { type: 'mul', a: 9, b: 9 }, { type: 'div', a: 81, b: 9 }, { type: 'div', a: 18, b: 2 },
+  ];
+  const ng = [
+    { type: 'addEasy', a: 50, b: 3 }, { type: 'addEasy', a: 4, b: 1 }, { type: 'addEasy', a: 1, b: 4 },
+    { type: 'add', a: 81, b: 9 }, { type: 'sub', a: 10, b: 1 }, { type: 'mul', a: 81, b: 9 },
+    { type: 'div', a: 20, b: 2 }, { type: 'div', a: 82, b: 9 }, { type: 'div', a: 9, b: 1 },
+  ];
+  ok.forEach((e) => assert.equal(R.isValidWrongEntry(e), true, JSON.stringify(e)));
+  ng.forEach((e) => assert.equal(R.isValidWrongEntry(e), false, JSON.stringify(e)));
+});
