@@ -156,12 +156,26 @@ test('isValidWrongEntry: たんごごとの値域で検証する', () => {
   const ok = [
     { type: 'addEasy', a: 3, b: 1 }, { type: 'add', a: 9, b: 9 }, { type: 'sub', a: 9, b: 1 },
     { type: 'mul', a: 9, b: 9 }, { type: 'div', a: 81, b: 9 }, { type: 'div', a: 18, b: 2 },
+    // じゅんばんモードの ÷1 のだん
+    { type: 'div', a: 9, b: 1 }, { type: 'div', a: 1, b: 1 },
   ];
   const ng = [
     { type: 'addEasy', a: 50, b: 3 }, { type: 'addEasy', a: 4, b: 1 }, { type: 'addEasy', a: 1, b: 4 },
     { type: 'add', a: 81, b: 9 }, { type: 'sub', a: 10, b: 1 }, { type: 'mul', a: 81, b: 9 },
-    { type: 'div', a: 20, b: 2 }, { type: 'div', a: 82, b: 9 }, { type: 'div', a: 9, b: 1 },
+    { type: 'div', a: 20, b: 2 }, { type: 'div', a: 82, b: 9 }, { type: 'div', a: 10, b: 1 },
+    { type: 'div', a: 7, b: 2 },
   ];
   ok.forEach((e) => assert.equal(R.isValidWrongEntry(e), true, JSON.stringify(e)));
   ng.forEach((e) => assert.equal(R.isValidWrongEntry(e), false, JSON.stringify(e)));
+});
+
+test('main.js が出しうる問題は、まちがえたら必ず保存できる（ランダム出題・じゅんばんモードの全問）', () => {
+  const range = (f, t) => Array.from({ length: t - f + 1 }, (_, i) => f + i);
+  const all = [];
+  range(1, 3).forEach((a) => range(1, 3).forEach((b) => all.push({ type: 'addEasy', a, b })));
+  range(1, 9).forEach((a) => range(1, 9).forEach((b) => all.push({ type: 'add', a, b }, { type: 'mul', a, b })));
+  range(1, 9).forEach((a) => range(1, a).forEach((b) => all.push({ type: 'sub', a, b })));
+  range(1, 9).forEach((d) => range(1, 9).forEach((q) => all.push({ type: 'div', a: d * q, b: d })));
+  assert.equal(all.length, 297);
+  all.forEach((e) => assert.equal(R.isValidWrongEntry(e), true, JSON.stringify(e)));
 });

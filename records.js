@@ -21,7 +21,7 @@
   // 記録の対象になるたんご（「まちがえたもんだい」は対象外）とモード
   const RECORD_UNITS = ['addEasy', 'add', 'sub', 'mul', 'div', 'mix'];
   const RECORD_MODES = ['ta', 'endless'];
-  // たんごごとの出題範囲（main.js の出題ロジックと揃える）。わりざんの a は わる数 × 商（1〜9）
+  // たんごごとの出題範囲（main.js のランダム出題とじゅんばんモードの両方を含める）。わりざんの a は わる数 × 商（1〜9）
   const OPERAND_RANGES = {
     addEasy: { maxA: 3, maxB: 3 },
     add: { maxA: 9, maxB: 9 },
@@ -51,7 +51,8 @@
     const { maxA, maxB } = OPERAND_RANGES[type];
     if (a < 1 || b < 1 || a > maxA || b > maxB) { return false; }
     if (type === 'sub') { return a >= b; }
-    if (type === 'div') { return b >= 2 && a % b === 0 && a / b <= 9; }
+    // じゅんばんモードには ÷1 のだん（1÷1 … 9÷1）があるので、わる数は 1 から（ランダム出題は 2 から）
+    if (type === 'div') { return a % b === 0 && a / b <= 9; }
     return true;
   };
 
