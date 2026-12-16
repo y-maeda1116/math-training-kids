@@ -191,19 +191,20 @@ body {
 .unit-btn .unit-ex {
   font-size: clamp(0.78rem, 3vw, 0.85rem);
   font-weight: 700;
-  opacity: 0.62;
+  opacity: 0.8;
 }
 .unit-btn:hover  { transform: translateY(-2px); box-shadow: 0 8px 0 rgba(58, 54, 83, 0.9); }
 .unit-btn:active { transform: translateY(6px); box-shadow: 0 0 0 rgba(58, 54, 83, 0.9); }
 
-.unit-btn[data-unit="addEasy"].is-selected { background: var(--pink); color: #fff; }
-.unit-btn[data-unit="add"].is-selected  { background: var(--red);    color: #fff; }
-.unit-btn[data-unit="sub"].is-selected  { background: var(--blue);   color: #fff; }
-.unit-btn[data-unit="mul"].is-selected  { background: var(--green);  color: #fff; }
-.unit-btn[data-unit="div"].is-selected  { background: var(--orange); color: #fff; }
-.unit-btn[data-unit="mix"].is-selected  { background: var(--purple); color: #fff; }
-.unit-btn[data-unit="review"].is-selected { background: var(--yellow-deep); color: #fff; }
-.unit-btn.is-selected .unit-ex { opacity: 0.85; }
+.unit-btn[data-unit="addEasy"].is-selected { background: var(--pink); color: var(--ink); }
+.unit-btn[data-unit="add"].is-selected  { background: #ff8080; color: var(--ink); }
+.unit-btn[data-unit="sub"].is-selected  { background: #5ab6f7; color: var(--ink); }
+.unit-btn[data-unit="mul"].is-selected  { background: var(--green); color: var(--ink); }
+.unit-btn[data-unit="div"].is-selected  { background: var(--orange); color: var(--ink); }
+.unit-btn[data-unit="mix"].is-selected  { background: #b39ae3; color: var(--ink); }
+.unit-btn[data-unit="review"].is-selected { background: var(--yellow-deep); color: var(--ink); }
+/* 選択中は背景色を明るめにして濃い文字色で 4.5:1 以上のコントラストを確保（補足文字も不透明） */
+.unit-btn.is-selected .unit-ex { opacity: 1; }
 .unit-btn:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: var(--drop); transform: none; }
 
 /* ---- 形式グリッド ---- */
@@ -235,12 +236,12 @@ body {
 .mode-btn .mode-desc {
   font-size: clamp(0.74rem, 2.9vw, 0.82rem);
   font-weight: 700;
-  opacity: 0.62;
+  opacity: 0.8;
 }
 .mode-btn:hover  { transform: translateY(-2px); box-shadow: 0 8px 0 rgba(58, 54, 83, 0.9); }
 .mode-btn:active { transform: translateY(6px); box-shadow: 0 0 0 rgba(58, 54, 83, 0.9); }
-.mode-btn.is-selected { background: var(--pink); color: #fff; }
-.mode-btn.is-selected .mode-desc { opacity: 0.92; }
+.mode-btn.is-selected { background: var(--pink); color: var(--ink); }
+.mode-btn.is-selected .mode-desc { opacity: 1; }
 #input-grid .mode-btn.is-selected { background: var(--yellow); color: var(--ink); }
 #mode-grid .is-wide { grid-column: 1 / -1; }
 
@@ -271,7 +272,7 @@ body {
   cursor: pointer;
 }
 .dan-btn.is-all { grid-column: 1 / -1; }
-.dan-btn.is-selected { background: var(--purple); color: #fff; }
+.dan-btn.is-selected { background: #b39ae3; color: var(--ink); }
 .unit-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
 
 /* ---- スタートボタン ---- */
