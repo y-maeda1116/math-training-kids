@@ -4,12 +4,17 @@
   "description": "小学生向け 1桁けいさんれんしゅうアプリ",
   "scripts": {
     "test": "node --test tests/*.test.js",
+    "lint": "eslint .",
     "serve": "http-server . -p 4174 -c-1 --silent",
     "test:e2e": "playwright test"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-security": "^4.2.1",
     "fast-check": "^4.11.0",
+    "globals": "^17.15.0",
     "http-server": "^14.1.1"
   }
 }
