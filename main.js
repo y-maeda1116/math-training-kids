@@ -396,7 +396,7 @@ const nextQuestion = () => {
   renderHud();
 };
 
-const appendQuestionPart = (part, meta) => {
+const appendQuestionPart = (part) => {
   if (part === '=') {
     const eq = document.createElement('span');
     eq.className = 'eq';
@@ -488,7 +488,7 @@ const renderQuestion = (question) => {
   dom.questionText.textContent = '';
   const parts = [String(question.a), meta.op, String(question.b), '='];
   parts.forEach((part, i) => {
-    appendQuestionPart(part, meta);
+    appendQuestionPart(part);
     if (i < parts.length - 1) { dom.questionText.appendChild(document.createTextNode(' ')); }
   });
 
