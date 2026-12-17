@@ -1,0 +1,17 @@
+name: TypeScript Security
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  # npm audit（high 以上）と ESLint（eslint-plugin-security のルール）
+  ts-security:
+    uses: y-maeda1116/security-base/.github/workflows/reusable-ts-security.yml@87ef71874a86ea813f42d0aefab018ed53c59a70 # v1.0.0
+    with:
+      node-version: "24"
+      eslint-target: "."
